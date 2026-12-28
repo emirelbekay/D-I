@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الملف الشخصي - سرية المتدربين</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Traditional Arabic","Segoe UI",Tahoma,sans-serif}
+body{background:#e0e0e0;padding:20px;color:#000}
+.container{max-width:1100px;margin:0 auto}
+.search-area{background:#1F3864;padding:15px;border-radius:10px;margin-bottom:20px;color:#fff}
+.search-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search-area input[type=text]{flex:1;padding:12px;border-radius:6px;border:2px solid #C00000;font-size:18px;font-weight:bold;min-width:200px}
+.search-area button{padding:10px 15px;border-radius:6px;border:none;cursor:pointer;font-weight:bold;font-size:14px;font-family:inherit}
+.btn-print{background:#2E7D32;color:#fff}
+.btn-setup{background:#C00000;color:#fff}
+.btn-ghost{background:#fff;color:#1F3864}
+#status{font-size:14px;padding:8px 12px;border-radius:6px;font-weight:bold;margin-top:12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.s-ok{background:#2E7D32}.s-warn{background:#E65100}
+#list{display:grid;gap:6px;margin-top:10px}
+.item{background:#fff;color:#000;border-radius:6px;padding:9px 14px;cursor:pointer;display:flex;justify-content:space-between;font-weight:bold}
+.item:hover{background:#FFF2CC}
+.official-sheet{background:#fff;width:100%;max-width:850px;margin:0 auto;padding:15px 25px;border:2px solid #000;box-shadow:0 0 15px rgba(0,0,0,.2);position:relative}
+.header-container{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
+.logo-right,.logo-left{width:90px;height:90px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.logo-right img,.logo-left img{max-width:100%;max-height:100%;object-fit:contain}
+.header-text{text-align:center;line-height:1.25;flex-grow:1}
+.header-text p{font-size:15px;font-weight:bold;margin:2px 0}
+.header-text .country{font-size:18px}
+.header-text .school{font-size:17px;margin-top:4px}
+.file-title{text-align:center;font-size:20px;font-weight:bold;margin:10px 0;border-top:2px solid #000;border-bottom:2px solid #000;padding:4px 0;background:#f0f0f0}
+.content-layout{display:flex;gap:15px;align-items:flex-start}
+.data-section{flex:1}
+.data-table{width:100%;border-collapse:collapse;font-size:14px}
+.data-table td{border:1px solid #000;padding:5px 8px;line-height:1.3}
+.data-table .label{background:#e8e8e8;font-weight:bold;width:35%;text-align:right}
+.data-table .value{background:#fff;font-weight:bold;text-align:right;width:65%}
+.photo-section{width:140px;height:180px;border:2px solid #000;display:flex;align-items:center;justify-content:center;background:#f9f9f9;flex-shrink:0;overflow:hidden}
+.photo-section img{width:100%;height:100%;object-fit:cover;display:none}
+.photo-section span{color:#888;font-size:14px;text-align:center}
+@media(max-width:600px){body{padding:8px}.official-sheet{padding:10px}.content-layout{flex-direction:column-reverse;align-items:center}.data-section{width:100%}.logo-right,.logo-left{width:55px;height:55px}.header-text p{font-size:12px}.header-text .country{font-size:13px}.header-text .school{font-size:13px}}
+@media print{
+body{background:#fff;padding:0}
+.container{display:none!important}
+.official-sheet{box-shadow:none!important;border:2px solid #000;max-width:100%;margin:0;padding:10px 15px}
+@page{size:A4 portrait;margin:8mm}
+.data-table{font-size:12px}.data-table td{padding:3px 6px}
+.photo-section{width:130px;height:170px}
+.logo-right,.logo-left{width:75px;height:75px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="search-area">
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="🔢 اكتب الرقم العسكري أو الاسم للبحث..." autocomplete="off" inputmode="search">
+      <button class="btn-setup" onclick="connect()" id="btnConnect">📁 ربط المجلد</button>
+      <button class="btn-ghost" id="btnReconnect" style="display:none" onclick="reconnect()">🔄 إعادة الاتصال</button>
+      <button class="btn-print" onclick="window.print()">🖨️ طباعة</button>
+    </div>
+    <div id="status" class="s-warn">اضغط «📁 ربط المجلد» — سيُحفظ لاستعادته تلقائياً في المرة القادمة</div>
+    <div id="list"></div>
+  </div>
+</div>
+<input type="file" id="folderInput" style="display:none" webkitdirectory multiple>
+
+<div class="official-sheet" id="officialSheet">
+  <div class="header-container">
+    <div class="logo-right"><img id="logoR" alt="" style="display:none"></div>
+    <div class="header-text">
+      <p class="country">الجمهورية الإسلامية الموريتانية</p>
+      <p>وزارة الدفاع وشؤون المتقاعدين وأولاد الشهداء</p>
+      <p>الأركان العامة للجيوش</p>
+      <p class="school">المدرسة الوطنية لضباط الصف العاملين</p>
+      <p>إدارة التدريب</p>
+      <p>سرية المتدربين</p>
+    </div>
+    <div class="logo-left"><img id="logoL" alt="" style="display:none"></div>
+  </div>
+  <div class="file-title">الملف الشخصي</div>
+  <div class="content-layout">
+    <div class="data-section">
+      <table class="data-table"><tbody id="tb"><tr><td colspan="2" style="text-align:center;color:#888">ابدأ بكتابة الرقم العسكري أو الاسم...</td></tr></tbody></table>
+    </div>
+    <div class="photo-section">
+      <span id="ph">لا توجد<br>صورة</span>
+      <img id="officerPhoto" alt="">
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+(function(){
+  'use strict';
+
+  /* ============================================================
+     ⚙️ التكوين — عدّل هذه القائمة فقط لتغيير ما يُخفى عن العرض
+     ------------------------------------------------------------
+     الأعمدة الموجودة في ملفك (25 عموداً):
+       1) الرقم العسكري      2) الرقم المدرسى      3) الاسم الكامل
+       4) الرتبة             5) الوحدة             6) التخصص
+       7) تاريخ الأكتتاب     8) الرقم الشخصي       9) الرقم الوطني
+      10) بطاقة سيارة       11) البطاقة العسكرية  12) مكان وتاريخ الميلاد
+      13) فصيلة الدم        14) الحالات الصحية    15) رقم الحذاء
+      16) القامة            17) الحالة العائلية   18) اسم و رقم الأب
+      19) القبيلة           20) الفخظ             21) اسم و رقم الأم
+      22) اسم و رقم الوكيل  23) CNAM              24) أقارب في الجيش
+      25) الملاحظات
+
+     الأعمدة في HIDE_COLUMNS تُخفى عن العرض فقط (تبقى للبحث والصور).
+     ============================================================ */
+  var HIDE_COLUMNS = ['الرقم المدرسى'];
+  // أمثلة:
+  //   لإخفاء أكثر من عمود:  ['الرقم المدرسى', 'الرقم الشخصي']
+  //   لإخفاء الكل:          ['الرقم المدرسى', 'الرقم الشخصي', 'الرقم الوطني', 'رقم الحذاء']
+  //   لإظهار الكل:          []
+
+  /* ============================================================ */
+
+  var records     = [];
+  var images      = Object.create(null);
+  var imageBlobs  = Object.create(null);
+  var fieldMap    = { numKey:null, nameKey:null };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var folderInput = $('folderInput');
+  var searchInput = $('searchInput');
+  var statusEl    = $('status');
+  var listEl      = $('list');
+  var tb          = $('tb');
+  var ph          = $('ph');
+  var photoImg    = $('officerPhoto');
+
+  /* ================== IndexedDB ================== */
+  var DB_NAME = 'officer-files-db', DB_VERSION = 2;
+  var STORES = ['handles', 'cache', 'images'];
+
+  function openDB(){
+    return new Promise(function(res, rej){
+      var r = indexedDB.open(DB_NAME, DB_VERSION);
+      r.onupgradeneeded = function(){
+        var db = r.result;
+        STORES.forEach(function(s){
+          if(!db.objectStoreNames.contains(s)) db.createObjectStore(s);
+        });
+      };
+      r.onsuccess = function(){ res(r.result); };
+      r.onerror   = function(){ rej(r.error); };
+    });
+  }
+  function dbPut(store, key, value){
+    return openDB().then(function(db){
+      return new Promise(function(res, rej){
+        var tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).put(value, key);
+        tx.oncomplete = res; tx.onerror = function(){ rej(tx.error); };
+      });
+    });
+  }
+  function dbGet(store, key){
+    return openDB().then(function(db){
+      return new Promise(function(res, rej){
+        var tx = db.transaction(store, 'readonly');
+        var q  = tx.objectStore(store).get(key);
+        q.onsuccess = function(){ res(q.result); };
+        q.onerror   = function(){ rej(q.error); };
+      });
+    });
+  }
+  function dbGetAll(store){
+    return openDB().then(function(db){
+      return new Promise(function(res, rej){
+        var tx = db.transaction(store, 'readonly');
+        var s  = tx.objectStore(store);
+        var kq = s.getAllKeys();
+        var vq = s.getAll();
+        var k, v;
+        kq.onsuccess = function(){ k = kq.result; done(); };
+        vq.onsuccess = function(){ v = vq.result; done(); };
+        function done(){
+          if(k && v) res(k.map(function(key, i){ return [key, v[i]]; }));
+        }
+      });
+    });
+  }
+  function dbClear(store){
+    return openDB().then(function(db){
+      return new Promise(function(res){
+        var tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).clear();
+        tx.oncomplete = res; tx.onerror = res;
+      });
+    });
+  }
+
+  function saveHandle(h){ return dbPut('handles', 'folder', h); }
+  function loadHandle(){ return dbGet('handles', 'folder'); }
+
+  /* ================== أدوات ================== */
+  function setStatus(ok, text){
+    statusEl.className = ok ? 's-ok' : 's-warn';
+    statusEl.textContent = text;
+  }
+  function norm(s){
+    return String(s == null ? '' : s)
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function toLatinDigits(s){
+    return String(s == null ? '' : s)
+      .replace(/[٠-٩]/g, function(d){ return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[۰-۹]/g, function(d){ return String(d.charCodeAt(0) - 0x06F0); });
+  }
+  function keyFor(s){ return toLatinDigits(norm(s)); }
+
+  // هل هذا العمود مُخفى عن العرض؟
+  function isHidden(header){
+    var nh = norm(header);
+    return HIDE_COLUMNS.some(function(h){ return norm(h) === nh; });
+  }
+
+  /* ================== جمع الملفات (متدرّج) ================== */
+  async function collectFilesRecursive(dirHandle){
+    var xlsxFiles = [], imgFiles = [];
+    try {
+      for await (var entry of dirHandle.values()){
+        if(entry.kind === 'file'){
+          var ext = (entry.name.split('.').pop() || '').toLowerCase();
+          try {
+            var file = await entry.getFile();
+            if(['xlsx','xls','csv'].indexOf(ext) !== -1) xlsxFiles.push(file);
+            else if(['jpg','jpeg','png','gif','bmp','webp'].indexOf(ext) !== -1) imgFiles.push(file);
+          } catch(e){ console.warn('skip file', entry.name, e); }
+        } else if(entry.kind === 'directory'){
+          try {
+            var sub = await collectFilesRecursive(entry);
+            xlsxFiles.push.apply(xlsxFiles, sub.xlsxFiles);
+            imgFiles.push.apply(imgFiles, sub.imgFiles);
+          } catch(e){ console.warn('skip dir', entry.name, e); }
+        }
+      }
+    } catch(e){ console.warn('collect', e); }
+    return { xlsxFiles: xlsxFiles, imgFiles: imgFiles };
+  }
+
+  /* ================== ربط المجلد ================== */
+  window.connect = async function(){
+    if('showDirectoryPicker' in window){
+      try {
+        var handle = await window.showDirectoryPicker({ mode: 'read' });
+        await saveHandle(handle);
+        await loadFromHandle(handle);
+      } catch(e){
+        if(e.name !== 'AbortError') setStatus(false, '⚠️ ' + e.message);
+      }
+    } else {
+      folderInput.click();
+    }
+  };
+
+  /* ================== إعادة الاتصال ================== */
+  window.reconnect = async function(){
+    var handle = await loadHandle();
+    if(!handle){
+      setStatus(false, '⚠️ لا يوجد مجلد محفوظ — اضغط «📁 ربط المجلد»');
+      return;
+    }
+    try {
+      setStatus(false, 'جارٍ طلب الإذن...');
+      var perm = await handle.queryPermission({ mode: 'read' });
+      if(perm !== 'granted'){
+        perm = await handle.requestPermission({ mode: 'read' });
+      }
+      if(perm === 'granted'){
+        await loadFromHandle(handle);
+      } else {
+        setStatus(false, '⚠️ لم يُمنح الإذن — اضغط «📁 ربط المجلد» من جديد');
+      }
+    } catch(e){
+      setStatus(false, '⚠️ فشل الاتصال: ' + e.message);
+    }
+  };
+
+  folderInput.addEventListener('change', function(e){
+    var files = Array.prototype.slice.call(e.target.files || []);
+    if(!files.length) return;
+    var xlsxFiles = [], imgFiles = [];
+    files.forEach(function(f){
+      var ext = (f.name.split('.').pop() || '').toLowerCase();
+      if(['xlsx','xls','csv'].indexOf(ext) !== -1) xlsxFiles.push(f);
+      else if(['jpg','jpeg','png','gif','bmp','webp'].indexOf(ext) !== -1) imgFiles.push(f);
+    });
+    resetAll();
+    processAllFiles(xlsxFiles, imgFiles);
+  });
+
+  /* ================== تحميل من مقبض ================== */
+  async function loadFromHandle(handle){
+    setStatus(false, 'جارٍ تحميل الملفات...');
+    try {
+      var files = await collectFilesRecursive(handle);
+      resetAll();
+      await processAllFiles(files.xlsxFiles, files.imgFiles);
+      saveToCache().catch(function(e){ console.warn('saveToCache', e); });
+      $('btnReconnect').style.display = '';
+    } catch(e){
+      setStatus(false, '⚠️ فشل قراءة المجلد: ' + e.message);
+      var ok = await loadFromCache();
+      if(ok){
+        detectFields();
+        setStatus(true, '⚠️ عرض البيانات المحفوظة (' + records.length + ' سجل) — اضغط «🔄 إعادة الاتصال»');
+      }
+    }
+  }
+
+  /* ================== معالجة الملفات ================== */
+  async function processAllFiles(xlsxFiles, imgFiles){
+    imgFiles.forEach(function(f){
+      var base = f.name.replace(/\.[^.]+$/, '');
+      imageBlobs[base] = f;
+      var url = URL.createObjectURL(f);
+      images[base] = url;
+      images[keyFor(base)] = url;
+      images[toLatinDigits(base.trim())] = url;
+    });
+    for(var i = 0; i < xlsxFiles.length; i++){
+      try {
+        var buf = await xlsxFiles[i].arrayBuffer();
+        parseWorkbook(buf);
+      } catch(e){ console.error('خطأ في ' + xlsxFiles[i].name, e); }
+    }
+    detectFields();
+    setStatus(true, '✅ ' + records.length + ' سجل من ' + xlsxFiles.length + ' ملف، و ' + imgFiles.length + ' صورة');
+    if(searchInput.value.trim()) runSearch(searchInput.value);
+  }
+
+  function parseWorkbook(buf){
+    var wb = XLSX.read(buf, { type:'array' });
+    wb.SheetNames.forEach(function(sn){
+      var ws = wb.Sheets[sn];
+      if(!ws) return;
+      var aoa = XLSX.utils.sheet_to_json(ws, { header:1, defval:'', raw:false, blankrows:false });
+      if(!aoa || !aoa.length) return;
+
+      var hi = 0;
+      for(var k = 0; k < Math.min(aoa.length, 6); k++){
+        var nonEmpty = aoa[k].filter(function(x){ return String(x).trim() !== ''; }).length;
+        if(nonEmpty >= 2){ hi = k; break; }
+      }
+      var rawHeaders = aoa[hi].map(function(x){ return String(x).trim(); });
+      var headers = [], seen = Object.create(null);
+      rawHeaders.forEach(function(h, idx){
+        var name = h || ('عمود ' + (idx + 1));
+        var finalName = name, c = 1;
+        while(seen[finalName]) finalName = name + ' (' + (++c) + ')';
+        seen[finalName] = true;
+        headers.push(finalName);
+      });
+
+      for(var r = hi + 1; r < aoa.length; r++){
+        var row = aoa[r];
+        if(!row) continue;
+        var any = row.some(function(x){ return String(x).trim() !== ''; });
+        if(!any) continue;
+        var obj = {};
+        headers.forEach(function(h, j){
+          obj[h] = String(row[j] == null ? '' : row[j]).trim();
+        });
+        records.push({ headers: headers, row: obj });
+      }
+    });
+  }
+
+  /* ================== الكاش ================== */
+  async function saveToCache(){
+    try {
+      await dbPut('cache', 'records', records);
+      await dbPut('cache', 'fieldMap', fieldMap);
+      await dbPut('cache', 'savedAt', Date.now());
+      await dbClear('images');
+      var keys = Object.keys(imageBlobs);
+      for(var i = 0; i < keys.length; i++){
+        await dbPut('images', keys[i], imageBlobs[keys[i]]);
+      }
+    } catch(e){ console.warn('saveToCache', e); }
+  }
+  async function loadFromCache(){
+    try {
+      var cachedRecords = await dbGet('cache', 'records');
+      if(!cachedRecords || !cachedRecords.length) return false;
+      records = cachedRecords;
+      var savedFM = await dbGet('cache', 'fieldMap');
+      if(savedFM && savedFM.numKey !== undefined) fieldMap = savedFM;
+      else detectFields();
+
+      var imgEntries = await dbGetAll('images');
+      images = Object.create(null);
+      imgEntries.forEach(function(pair){
+        var base = pair[0], blob = pair[1];
+        if(!blob) return;
+        var url = URL.createObjectURL(blob);
+        images[base] = url;
+        images[keyFor(base)] = url;
+        images[toLatinDigits(base.trim())] = url;
+      });
+      return true;
+    } catch(e){ console.warn('loadFromCache', e); return false; }
+  }
+
+  /* ================== اكتشاف الحقول (بأسماء الأعمدة المعروفة) ================== */
+  function detectFields(){
+    fieldMap.numKey = null;
+    fieldMap.nameKey = null;
+    if(!records.length) return;
+    var all = Object.create(null);
+    records.forEach(function(rec){ rec.headers.forEach(function(h){ all[h] = true; }); });
+    var headers = Object.keys(all);
+
+    // الرقم العسكري (للبحث ومطابقة الصور)
+    fieldMap.numKey =
+      headers.find(function(h){ return norm(h) === norm('الرقم العسكري'); }) ||
+      headers.find(function(h){ return /الرقم\s*العسكري|رقم\s*عسكري/i.test(h); }) ||
+      headers.find(function(h){ return /(^|\s)الرقم(\s|$)/i.test(h); }) ||
+      headers.find(function(h){ return /رقم/i.test(h); }) || null;
+
+    // الاسم الكامل
+    fieldMap.nameKey =
+      headers.find(function(h){ return norm(h) === norm('الاسم الكامل'); }) ||
+      headers.find(function(h){ return /^(الاسم\s*الكامل|الاسم\s*واللقب|الاسم|اسم)$/.test(h.trim()); }) ||
+      headers.find(function(h){ return /الاسم\s*الكامل/i.test(h); }) ||
+      headers.find(function(h){ return /(^|\s)الاسم(\s|$)/i.test(h); }) ||
+      headers.find(function(h){ return /اسم/i.test(h); }) || null;
+  }
+
+  /* ================== البحث ================== */
+  var searchTimer = null;
+  searchInput.addEventListener('input', function(){
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function(){ runSearch(searchInput.value); }, 120);
+  });
+  searchInput.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){
+      var first = listEl.querySelector('.item');
+      if(first && first._rec) first.click();
+    }
+  });
+
+  function runSearch(q){
+    var query = keyFor(q);
+    listEl.innerHTML = '';
+    if(!query) return;
+    var hits = records.filter(function(rec){
+      for(var i = 0; i < rec.headers.length; i++){
+        if(keyFor(rec.row[rec.headers[i]]).indexOf(query) !== -1) return true;
+      }
+      return false;
+    });
+    hits.sort(function(a, b){
+      var an = fieldMap.numKey ? keyFor(a.row[fieldMap.numKey]) : '';
+      var bn = fieldMap.numKey ? keyFor(b.row[fieldMap.numKey]) : '';
+      if(an === query && bn !== query) return -1;
+      if(bn === query && an !== query) return 1;
+      return 0;
+    });
+    hits = hits.slice(0, 80);
+    if(!hits.length){
+      var d = document.createElement('div'); d.className = 'item'; d.textContent = 'لا توجد نتائج';
+      listEl.appendChild(d); return;
+    }
+    hits.forEach(function(rec){ listEl.appendChild(makeItem(rec)); });
+  }
+
+  /* ================== قائمة النتائج ================== */
+  function makeItem(rec){
+    var div = document.createElement('div');
+    div.className = 'item';
+    var name = fieldMap.nameKey ? (rec.row[fieldMap.nameKey] || '') : '';
+    if(!name){
+      for(var i = 0; i < rec.headers.length; i++){
+        if(rec.row[rec.headers[i]]){ name = rec.row[rec.headers[i]]; break; }
+      }
+    }
+    var s1 = document.createElement('span');
+    s1.textContent = name || '—';
+    div.appendChild(s1);
+    div._rec = rec;
+    div.addEventListener('click', function(){ selectRecord(rec); });
+    return div;
+  }
+
+  /* ================== عرض الملف الشخصي ================== */
+  function selectRecord(rec){
+    tb.innerHTML = '';
+    rec.headers.forEach(function(h){
+      if(isHidden(h)) return;                    // ← إخفاء الأعمدة في HIDE_COLUMNS
+      var tr = document.createElement('tr');
+      var a = document.createElement('td'); a.className = 'label'; a.textContent = h;
+      var b = document.createElement('td'); b.className = 'value'; b.textContent = rec.row[h] || '—';
+      tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
+    });
+    setPhoto(rec);
+    if(window.innerWidth < 800){
+      var sheet = $('officialSheet');
+      if(sheet && sheet.scrollIntoView) sheet.scrollIntoView({ behavior:'smooth', block:'start' });
+    }
+  }
+
+  function setPhoto(rec){
+    var candidates = [];
+    if(fieldMap.numKey)  candidates.push(rec.row[fieldMap.numKey]);
+    if(fieldMap.nameKey) candidates.push(rec.row[fieldMap.nameKey]);
+    var url = null;
+    for(var i = 0; i < candidates.length && !url; i++){
+      var raw = String(candidates[i] || '').trim();
+      if(!raw) continue;
+      if(images[raw]) url = images[raw];
+      else if(images[keyFor(raw)]) url = images[keyFor(raw)];
+      else if(images[toLatinDigits(raw)]) url = images[toLatinDigits(raw)];
+    }
+    if(url){ photoImg.src = url; photoImg.style.display = 'block'; ph.style.display = 'none'; }
+    else { photoImg.style.display = 'none'; photoImg.removeAttribute('src'); ph.style.display = 'block'; ph.innerHTML = 'لا توجد<br>صورة'; }
+  }
+  function resetPhoto(){
+    photoImg.style.display = 'none'; photoImg.removeAttribute('src');
+    ph.style.display = 'block'; ph.innerHTML = 'لا توجد<br>صورة';
+  }
+  function resetAll(){
+    Object.keys(images).forEach(function(k){ try { URL.revokeObjectURL(images[k]); } catch(e){} });
+    records = [];
+    images = Object.create(null);
+    imageBlobs = Object.create(null);
+    listEl.innerHTML = '';
+    tb.innerHTML = '<tr><td colspan="2" style="text-align:center;color:#888">ابدأ بكتابة الرقم العسكري أو الاسم...</td></tr>';
+    resetPhoto();
+  }
+
+  /* ================== بدء التشغيل ================== */
+  (async function init(){
+    if('showDirectoryPicker' in window){
+      var handle = await loadHandle().catch(function(){ return null; });
+      if(handle){
+        try {
+          var perm = await handle.queryPermission({ mode: 'read' });
+          if(perm === 'granted'){
+            await loadFromHandle(handle);
+            return;
+          }
+        } catch(e){ console.warn('init query', e); }
+        $('btnReconnect').style.display = '';
+      }
+    }
+    var hasCache = await loadFromCache();
+    if(hasCache){
+      detectFields();
+      setStatus(true, '✅ عرض البيانات المحفوظة (' + records.length + ' سجل) — اضغط «🔄 إعادة الاتصال» للتحديث');
+    }
+  })();
+
+})();
+</script>
+</body>
+</html>
