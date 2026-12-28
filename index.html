@@ -55,6 +55,7 @@ body{background:#fff;padding:0}
     <div class="search-row">
       <input type="text" id="searchInput" placeholder="🔢 اكتب الرقم العسكري أو الاسم للبحث..." autocomplete="off" inputmode="search">
       <button class="btn-setup" onclick="connect()" id="btnConnect">📁 ربط المجلد</button>
+      <button class="btn-ghost" onclick="document.getElementById('zipInput').click()">🗜️ إضافة ملف مضغوط ZIP</button>
       <button class="btn-ghost" id="btnReconnect" style="display:none" onclick="reconnect()">🔄 إعادة الاتصال</button>
       <button class="btn-print" onclick="window.print()">🖨️ طباعة</button>
     </div>
@@ -63,6 +64,7 @@ body{background:#fff;padding:0}
   </div>
 </div>
 <input type="file" id="folderInput" style="display:none" webkitdirectory multiple>
+<input type="file" id="zipInput" accept=".zip,application/zip" style="display:none">
 
 <div class="official-sheet" id="officialSheet">
   <div class="header-container">
@@ -90,6 +92,7 @@ body{background:#fff;padding:0}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
 (function(){
   'use strict';
@@ -133,6 +136,7 @@ body{background:#fff;padding:0}
 
   var $ = function(id){ return document.getElementById(id); };
   var folderInput = $('folderInput');
+  var zipInput = $('zipInput');
   var searchInput = $('searchInput');
   var statusEl    = $('status');
   var listEl      = $('list');
@@ -226,22 +230,28 @@ body{background:#fff;padding:0}
   // هل هذا العمود ضمن القائمة المسموح بعرضها؟
   function isVisible(header){
     var nh = norm(header);
-    // معالجة اختلافات الكتابة الشائعة في عناوين Excel.
-    var aliases = {
-      'الاسم الكامل': 'الاسم الكامل',
-      'الاسم': 'الاسم الكامل',
-      'الرقم المدرسى': 'الرقم المدرسي',
-      'تاريخ الاكتتاب': 'تاريخ الاكتاب',
-      'بطاقة سيارة': 'بطاقة السياقة',
-      'مكان وتاريخ الميلاد': 'مكان و تاريخ الميلاد',
-      'اقارب في الجيش': 'أقارب في الجبش',
-      'اقارب في الجبش': 'أقارب في الجبش'
-    };
-    nh = aliases[nh] || nh;
+
+    // أسماء بديلة محتملة لعناوين الأعمدة في ملفات Excel.
+    var aliasPairs = [
+      ['الرقم المدرسى', 'الرقم المدرسي'],
+      ['الاسم الكامل', 'الإسم الكامل'],
+      ['الاسم واللقب', 'الإسم الكامل'],
+      ['تاريخ الاكتتاب', 'تاريخ الاكتاب'],
+      ['بطاقة سيارة', 'بطاقة السياقة'],
+      ['مكان وتاريخ الميلاد', 'مكان و تاريخ الميلاد'],
+      ['اقارب في الجيش', 'أقارب في الجبش'],
+      ['اقارب في الجبش', 'أقارب في الجبش']
+    ];
+
+    for(var i = 0; i < aliasPairs.length; i++){
+      if(nh === norm(aliasPairs[i][0])){
+        nh = norm(aliasPairs[i][1]);
+        break;
+      }
+    }
+
     return DISPLAY_COLUMNS.some(function(h){
-      var target = norm(h);
-      target = aliases[target] || target;
-      return target === nh;
+      return norm(h) === nh;
     });
   }
 
@@ -318,6 +328,59 @@ body{background:#fff;padding:0}
     });
     resetAll();
     processAllFiles(xlsxFiles, imgFiles);
+  });
+
+  /* ================== استيراد ملف ZIP على الهاتف ================== */
+  zipInput.addEventListener('change', async function(e){
+    var zipFile = e.target.files && e.target.files[0];
+    if(!zipFile) return;
+
+    if(typeof JSZip === 'undefined'){
+      setStatus(false, '⚠️ تعذر تحميل مكتبة ZIP. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+      zipInput.value = '';
+      return;
+    }
+
+    setStatus(false, 'جارٍ فك ضغط الملف وقراءة Excel والصور...');
+    try {
+      var zip = await JSZip.loadAsync(zipFile);
+      var xlsxFiles = [], imgFiles = [];
+      var entries = Object.keys(zip.files);
+
+      for(var i = 0; i < entries.length; i++){
+        var entry = zip.files[entries[i]];
+        if(entry.dir) continue;
+
+        var name = entry.name.split('/').pop();
+        if(!name || name.charAt(0) === '.') continue;
+
+        var ext = (name.split('.').pop() || '').toLowerCase();
+        if(['xlsx','xls','csv','jpg','jpeg','png','gif','bmp','webp'].indexOf(ext) === -1) continue;
+
+        try {
+          var blob = await entry.async('blob');
+          var file = new File([blob], name, { type: blob.type || '' });
+          if(['xlsx','xls','csv'].indexOf(ext) !== -1) xlsxFiles.push(file);
+          else imgFiles.push(file);
+        } catch(readErr) {
+          console.warn('تعذر استخراج الملف: ' + entry.name, readErr);
+        }
+      }
+
+      if(!xlsxFiles.length){
+        setStatus(false, '⚠️ لم أجد ملف Excel داخل الملف المضغوط. ضع ملف Excel والصور داخل ZIP.');
+      } else {
+        resetAll();
+        await processAllFiles(xlsxFiles, imgFiles);
+        await saveToCache();
+        setStatus(true, '✅ تم استيراد ' + records.length + ' سجل، و ' + imgFiles.length + ' صورة من الملف المضغوط');
+      }
+    } catch(err) {
+      console.error(err);
+      setStatus(false, '⚠️ تعذر فتح الملف المضغوط. تأكد أنه ZIP سليم وغير محمي بكلمة مرور.');
+    } finally {
+      zipInput.value = '';
+    }
   });
 
   /* ================== تحميل من مقبض ================== */
@@ -524,6 +587,10 @@ body{background:#fff;padding:0}
       var b = document.createElement('td'); b.className = 'value'; b.textContent = rec.row[h] || '—';
       tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
     });
+
+    if(!tb.children.length){
+      tb.innerHTML = '<tr><td colspan="2" style="text-align:center;color:#888">لم يتم العثور على الحقول المطلوبة في ملف Excel</td></tr>';
+    }
     setPhoto(rec);
     if(window.innerWidth < 800){
       var sheet = $('officialSheet');
