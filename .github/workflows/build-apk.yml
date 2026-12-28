@@ -27,7 +27,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Prepare web files
         run: |
@@ -36,9 +36,6 @@ jobs:
 
       - name: Install dependencies
         run: npm install
-
-      - name: Install TypeScript
-        run: npm install --save-dev typescript
 
       - name: Add Android platform
         run: npx cap add android
