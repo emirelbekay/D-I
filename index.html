@@ -7,7 +7,6 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:"Traditional Arabic","Segoe UI",Tahoma,sans-serif}
 body{background:#e0e0e0;padding:20px;color:#000}
-.native-file-input{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.01;z-index:-1;overflow:hidden}
 .container{max-width:1100px;margin:0 auto}
 .search-area{background:#1F3864;padding:15px;border-radius:10px;margin-bottom:20px;color:#fff}
 .search-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -55,7 +54,7 @@ body{background:#fff;padding:0}
   <div class="search-area">
     <div class="search-row">
       <input type="text" id="searchInput" placeholder="🔢 اكتب الرقم العسكري أو الاسم للبحث..." autocomplete="off" inputmode="search">
-      <button class="btn-setup" onclick="connect()" id="btnConnect">📁 ربط المجلد / 📦 اختيار ZIP</button>
+      <button class="btn-setup" onclick="connect()" id="btnConnect">📁 ربط المجلد</button>
       <button class="btn-ghost" id="btnReconnect" style="display:none" onclick="reconnect()">🔄 إعادة الاتصال</button>
       <button class="btn-print" onclick="window.print()">🖨️ طباعة</button>
     </div>
@@ -63,8 +62,7 @@ body{background:#fff;padding:0}
     <div id="list"></div>
   </div>
 </div>
-<input type="file" id="folderInput" class="native-file-input" webkitdirectory multiple>
-<input type="file" id="zipInput" class="native-file-input" accept=".zip,application/zip">
+<input type="file" id="folderInput" style="display:none" webkitdirectory multiple>
 
 <div class="official-sheet" id="officialSheet">
   <div class="header-container">
@@ -92,34 +90,41 @@ body{background:#fff;padding:0}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
 (function(){
   'use strict';
 
   /* ============================================================
-     ⚙️ التكوين — عدّل هذه القائمة فقط لتغيير ما يُخفى عن العرض
-     ------------------------------------------------------------
-     الأعمدة الموجودة في ملفك (25 عموداً):
-       1) الرقم العسكري      2) الرقم المدرسى      3) الاسم الكامل
-       4) الرتبة             5) الوحدة             6) التخصص
-       7) تاريخ الأكتتاب     8) الرقم الشخصي       9) الرقم الوطني
-      10) بطاقة سيارة       11) البطاقة العسكرية  12) مكان وتاريخ الميلاد
-      13) فصيلة الدم        14) الحالات الصحية    15) رقم الحذاء
-      16) القامة            17) الحالة العائلية   18) اسم و رقم الأب
-      19) القبيلة           20) الفخظ             21) اسم و رقم الأم
-      22) اسم و رقم الوكيل  23) CNAM              24) أقارب في الجيش
-      25) الملاحظات
-
-     الأعمدة في HIDE_COLUMNS تُخفى عن العرض فقط (تبقى للبحث والصور).
+     الحقول المسموح بعرضها في الملف الشخصي فقط.
+     أي عمود إضافي موجود في ملف Excel لن يظهر في صفحة النتائج.
      ============================================================ */
-  var HIDE_COLUMNS = ['الرقم المدرسى'];
-  // أمثلة:
-  //   لإخفاء أكثر من عمود:  ['الرقم المدرسى', 'الرقم الشخصي']
-  //   لإخفاء الكل:          ['الرقم المدرسى', 'الرقم الشخصي', 'الرقم الوطني', 'رقم الحذاء']
-  //   لإظهار الكل:          []
-
-  /* ============================================================ */
+  var DISPLAY_COLUMNS = [
+    'الرقم العسكري',
+    'الرقم المدرسي',
+    'الإسم الكامل',
+    'الرتبة',
+    'الوحدة',
+    'التخصص',
+    'تاريخ الاكتاب',
+    'الرقم الشخصي',
+    'الرقم الوطني',
+    'بطاقة السياقة',
+    'البطاقة العسكرية',
+    'مكان و تاريخ الميلاد',
+    'فصيلة الدم',
+    'الحالات الصحية',
+    'رقم الحذاء',
+    'القامة',
+    'الحالة العائلية',
+    'اسم و رقم الأب',
+    'القبيلة',
+    'الفخظ',
+    'اسم و رقم الأم',
+    'اسم و رقم الوكيل',
+    'CNAM',
+    'أقارب في الجبش',
+    'الملاحظات'
+  ];
 
   var records     = [];
   var images      = Object.create(null);
@@ -128,7 +133,6 @@ body{background:#fff;padding:0}
 
   var $ = function(id){ return document.getElementById(id); };
   var folderInput = $('folderInput');
-  var zipInput = $('zipInput');
   var searchInput = $('searchInput');
   var statusEl    = $('status');
   var listEl      = $('list');
@@ -219,10 +223,26 @@ body{background:#fff;padding:0}
   }
   function keyFor(s){ return toLatinDigits(norm(s)); }
 
-  // هل هذا العمود مُخفى عن العرض؟
-  function isHidden(header){
+  // هل هذا العمود ضمن القائمة المسموح بعرضها؟
+  function isVisible(header){
     var nh = norm(header);
-    return HIDE_COLUMNS.some(function(h){ return norm(h) === nh; });
+    // معالجة اختلافات الكتابة الشائعة في عناوين Excel.
+    var aliases = {
+      'الاسم الكامل': 'الاسم الكامل',
+      'الاسم': 'الاسم الكامل',
+      'الرقم المدرسى': 'الرقم المدرسي',
+      'تاريخ الاكتتاب': 'تاريخ الاكتاب',
+      'بطاقة سيارة': 'بطاقة السياقة',
+      'مكان وتاريخ الميلاد': 'مكان و تاريخ الميلاد',
+      'اقارب في الجيش': 'أقارب في الجبش',
+      'اقارب في الجبش': 'أقارب في الجبش'
+    };
+    nh = aliases[nh] || nh;
+    return DISPLAY_COLUMNS.some(function(h){
+      var target = norm(h);
+      target = aliases[target] || target;
+      return target === nh;
+    });
   }
 
   /* ================== جمع الملفات (متدرّج) ================== */
@@ -250,97 +270,19 @@ body{background:#fff;padding:0}
   }
 
   /* ================== ربط المجلد ================== */
-  window.connect = function(){
-    // Android: استخدم منتقي الملفات الأصلي لاختيار ZIP من ذاكرة الهاتف.
-    // لا نستخدم showDirectoryPicker داخل Android WebView حتى لو ظهر كخاصية مدعومة.
-    var isAndroid = /Android/i.test(navigator.userAgent) ||
-                    !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-
-    if(isAndroid){
-      setStatus(false, '📦 اختر ملف ZIP الذي يحتوي على ملف Excel ومجلد الصور...');
+  window.connect = async function(){
+    if('showDirectoryPicker' in window){
       try {
-        zipInput.value = '';
-        zipInput.click();
-      } catch(err) {
-        setStatus(false, '⚠️ تعذر فتح ملفات الهاتف. أغلق التطبيق وافتحه مجدداً ثم حاول مرة أخرى.');
-        console.error('Android file picker error', err);
+        var handle = await window.showDirectoryPicker({ mode: 'read' });
+        await saveHandle(handle);
+        await loadFromHandle(handle);
+      } catch(e){
+        if(e.name !== 'AbortError') setStatus(false, '⚠️ ' + e.message);
       }
-      return;
-    }
-
-    if(typeof window.showDirectoryPicker === 'function'){
-      window.showDirectoryPicker({ mode: 'read' })
-        .then(async function(handle){
-          await saveHandle(handle);
-          await loadFromHandle(handle);
-        })
-        .catch(function(e){
-          if(e.name !== 'AbortError'){
-            setStatus(false, 'تعذر فتح المجلد: ' + (e.message || e) + ' — يمكنك اختيار ملف ZIP بدلاً منه.');
-            zipInput.click();
-          }
-        });
     } else {
-      setStatus(false, '📦 اختر ملف ZIP الذي يحتوي على ملف Excel والصور...');
-      zipInput.value = '';
-      zipInput.click();
+      folderInput.click();
     }
   };
-
-  /* ================== استيراد ZIP للهاتف ================== */
-  zipInput.addEventListener('change', async function(e){
-    var zipFile = e.target.files && e.target.files[0];
-    if(!zipFile){
-      setStatus(false, 'لم يتم اختيار ملف. اضغط الزر واختر ملف ZIP من الهاتف.');
-      return;
-    }
-
-    if(typeof JSZip === 'undefined'){
-      setStatus(false, '⚠️ تعذر تحميل أداة قراءة ZIP. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
-      zipInput.value = '';
-      return;
-    }
-
-    setStatus(false, 'جارٍ فتح الملف المضغوط وقراءة محتوياته...');
-    try {
-      var zip = await JSZip.loadAsync(zipFile);
-      var xlsxFiles = [], imgFiles = [];
-      var entries = Object.keys(zip.files);
-
-      for(var i = 0; i < entries.length; i++){
-        var entry = zip.files[entries[i]];
-        if(entry.dir) continue;
-
-        var fileName = entry.name.split('/').pop();
-        if(!fileName || fileName.charAt(0) === '.') continue;
-
-        var ext = (fileName.split('.').pop() || '').toLowerCase();
-        var isSheet = ['xlsx','xls','csv'].indexOf(ext) !== -1;
-        var isImage = ['jpg','jpeg','png','gif','bmp','webp'].indexOf(ext) !== -1;
-        if(!isSheet && !isImage) continue;
-
-        var blob = await entry.async('blob');
-        var file = new File([blob], fileName, { type: blob.type || (isSheet ? 'application/octet-stream' : 'image/' + ext) });
-        if(isSheet) xlsxFiles.push(file);
-        else imgFiles.push(file);
-      }
-
-      if(!xlsxFiles.length){
-        setStatus(false, '⚠️ لم أجد ملف Excel أو CSV داخل ZIP.');
-        return;
-      }
-
-      resetAll();
-      await processAllFiles(xlsxFiles, imgFiles);
-      await saveToCache();
-      setStatus(true, '✅ تم استيراد ' + xlsxFiles.length + ' ملف Excel و ' + imgFiles.length + ' صورة — ' + records.length + ' سجل');
-    } catch(err){
-      console.error('ZIP import error', err);
-      setStatus(false, '⚠️ تعذر قراءة الملف المضغوط: ' + (err.message || err));
-    } finally {
-      zipInput.value = '';
-    }
-  });
 
   /* ================== إعادة الاتصال ================== */
   window.reconnect = async function(){
@@ -576,7 +518,7 @@ body{background:#fff;padding:0}
   function selectRecord(rec){
     tb.innerHTML = '';
     rec.headers.forEach(function(h){
-      if(isHidden(h)) return;                    // ← إخفاء الأعمدة في HIDE_COLUMNS
+      if(!isVisible(h)) return;                 // عرض الحقول المحددة فقط
       var tr = document.createElement('tr');
       var a = document.createElement('td'); a.className = 'label'; a.textContent = h;
       var b = document.createElement('td'); b.className = 'value'; b.textContent = rec.row[h] || '—';
