@@ -7,6 +7,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:"Traditional Arabic","Segoe UI",Tahoma,sans-serif}
 body{background:#e0e0e0;padding:20px;color:#000}
+.native-file-input{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.01;z-index:-1;overflow:hidden}
 .container{max-width:1100px;margin:0 auto}
 .search-area{background:#1F3864;padding:15px;border-radius:10px;margin-bottom:20px;color:#fff}
 .search-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -62,8 +63,8 @@ body{background:#fff;padding:0}
     <div id="list"></div>
   </div>
 </div>
-<input type="file" id="folderInput" style="display:none" webkitdirectory multiple>
-<input type="file" id="zipInput" accept=".zip,application/zip" style="display:none">
+<input type="file" id="folderInput" class="native-file-input" webkitdirectory multiple>
+<input type="file" id="zipInput" class="native-file-input" accept=".zip,application/zip">
 
 <div class="official-sheet" id="officialSheet">
   <div class="header-container">
@@ -249,17 +250,39 @@ body{background:#fff;padding:0}
   }
 
   /* ================== ربط المجلد ================== */
-  window.connect = async function(){
-    if('showDirectoryPicker' in window){
+  window.connect = function(){
+    // Android: استخدم منتقي الملفات الأصلي لاختيار ZIP من ذاكرة الهاتف.
+    // لا نستخدم showDirectoryPicker داخل Android WebView حتى لو ظهر كخاصية مدعومة.
+    var isAndroid = /Android/i.test(navigator.userAgent) ||
+                    !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+    if(isAndroid){
+      setStatus(false, '📦 اختر ملف ZIP الذي يحتوي على ملف Excel ومجلد الصور...');
       try {
-        var handle = await window.showDirectoryPicker({ mode: 'read' });
-        await saveHandle(handle);
-        await loadFromHandle(handle);
-      } catch(e){
-        if(e.name !== 'AbortError') setStatus(false, '⚠️ ' + e.message);
+        zipInput.value = '';
+        zipInput.click();
+      } catch(err) {
+        setStatus(false, '⚠️ تعذر فتح ملفات الهاتف. أغلق التطبيق وافتحه مجدداً ثم حاول مرة أخرى.');
+        console.error('Android file picker error', err);
       }
+      return;
+    }
+
+    if(typeof window.showDirectoryPicker === 'function'){
+      window.showDirectoryPicker({ mode: 'read' })
+        .then(async function(handle){
+          await saveHandle(handle);
+          await loadFromHandle(handle);
+        })
+        .catch(function(e){
+          if(e.name !== 'AbortError'){
+            setStatus(false, 'تعذر فتح المجلد: ' + (e.message || e) + ' — يمكنك اختيار ملف ZIP بدلاً منه.');
+            zipInput.click();
+          }
+        });
     } else {
-      // Android WebView لا يدعم اختيار المجلدات بشكل موثوق؛ اختر ZIP يحتوي Excel والصور.
+      setStatus(false, '📦 اختر ملف ZIP الذي يحتوي على ملف Excel والصور...');
+      zipInput.value = '';
       zipInput.click();
     }
   };
@@ -267,7 +290,10 @@ body{background:#fff;padding:0}
   /* ================== استيراد ZIP للهاتف ================== */
   zipInput.addEventListener('change', async function(e){
     var zipFile = e.target.files && e.target.files[0];
-    if(!zipFile) return;
+    if(!zipFile){
+      setStatus(false, 'لم يتم اختيار ملف. اضغط الزر واختر ملف ZIP من الهاتف.');
+      return;
+    }
 
     if(typeof JSZip === 'undefined'){
       setStatus(false, '⚠️ تعذر تحميل أداة قراءة ZIP. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
