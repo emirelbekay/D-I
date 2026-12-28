@@ -54,7 +54,7 @@ body{background:#fff;padding:0}
   <div class="search-area">
     <div class="search-row">
       <input type="text" id="searchInput" placeholder="🔢 اكتب الرقم العسكري أو الاسم للبحث..." autocomplete="off" inputmode="search">
-      <button class="btn-setup" onclick="connect()" id="btnConnect">📁 ربط المجلد</button>
+      <button class="btn-setup" onclick="connect()" id="btnConnect">📁 ربط المجلد / 📦 اختيار ZIP</button>
       <button class="btn-ghost" id="btnReconnect" style="display:none" onclick="reconnect()">🔄 إعادة الاتصال</button>
       <button class="btn-print" onclick="window.print()">🖨️ طباعة</button>
     </div>
@@ -63,6 +63,7 @@ body{background:#fff;padding:0}
   </div>
 </div>
 <input type="file" id="folderInput" style="display:none" webkitdirectory multiple>
+<input type="file" id="zipInput" accept=".zip,application/zip" style="display:none">
 
 <div class="official-sheet" id="officialSheet">
   <div class="header-container">
@@ -90,6 +91,7 @@ body{background:#fff;padding:0}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
 (function(){
   'use strict';
@@ -125,6 +127,7 @@ body{background:#fff;padding:0}
 
   var $ = function(id){ return document.getElementById(id); };
   var folderInput = $('folderInput');
+  var zipInput = $('zipInput');
   var searchInput = $('searchInput');
   var statusEl    = $('status');
   var listEl      = $('list');
@@ -256,9 +259,62 @@ body{background:#fff;padding:0}
         if(e.name !== 'AbortError') setStatus(false, '⚠️ ' + e.message);
       }
     } else {
-      folderInput.click();
+      // Android WebView لا يدعم اختيار المجلدات بشكل موثوق؛ اختر ZIP يحتوي Excel والصور.
+      zipInput.click();
     }
   };
+
+  /* ================== استيراد ZIP للهاتف ================== */
+  zipInput.addEventListener('change', async function(e){
+    var zipFile = e.target.files && e.target.files[0];
+    if(!zipFile) return;
+
+    if(typeof JSZip === 'undefined'){
+      setStatus(false, '⚠️ تعذر تحميل أداة قراءة ZIP. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+      zipInput.value = '';
+      return;
+    }
+
+    setStatus(false, 'جارٍ فتح الملف المضغوط وقراءة محتوياته...');
+    try {
+      var zip = await JSZip.loadAsync(zipFile);
+      var xlsxFiles = [], imgFiles = [];
+      var entries = Object.keys(zip.files);
+
+      for(var i = 0; i < entries.length; i++){
+        var entry = zip.files[entries[i]];
+        if(entry.dir) continue;
+
+        var fileName = entry.name.split('/').pop();
+        if(!fileName || fileName.charAt(0) === '.') continue;
+
+        var ext = (fileName.split('.').pop() || '').toLowerCase();
+        var isSheet = ['xlsx','xls','csv'].indexOf(ext) !== -1;
+        var isImage = ['jpg','jpeg','png','gif','bmp','webp'].indexOf(ext) !== -1;
+        if(!isSheet && !isImage) continue;
+
+        var blob = await entry.async('blob');
+        var file = new File([blob], fileName, { type: blob.type || (isSheet ? 'application/octet-stream' : 'image/' + ext) });
+        if(isSheet) xlsxFiles.push(file);
+        else imgFiles.push(file);
+      }
+
+      if(!xlsxFiles.length){
+        setStatus(false, '⚠️ لم أجد ملف Excel أو CSV داخل ZIP.');
+        return;
+      }
+
+      resetAll();
+      await processAllFiles(xlsxFiles, imgFiles);
+      await saveToCache();
+      setStatus(true, '✅ تم استيراد ' + xlsxFiles.length + ' ملف Excel و ' + imgFiles.length + ' صورة — ' + records.length + ' سجل');
+    } catch(err){
+      console.error('ZIP import error', err);
+      setStatus(false, '⚠️ تعذر قراءة الملف المضغوط: ' + (err.message || err));
+    } finally {
+      zipInput.value = '';
+    }
+  });
 
   /* ================== إعادة الاتصال ================== */
   window.reconnect = async function(){
